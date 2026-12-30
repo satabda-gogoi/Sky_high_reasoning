@@ -174,17 +174,19 @@ class HeuristicReasoner:
                             ),
                         )
 
-        # 3. Check for offscreen / scrollable target
+        # 3. Check for known offscreen target first -> scroll immediately
         offscreen_match = any(
             n.is_offscreen and n.name and (n.name.lower() in goal_low or inp.fast_vision_failure.query.lower() in n.name.lower())
             for n in inp.ui_tree
         )
         has_scrollbar = any(n.control_type == "ScrollBar" for n in inp.ui_tree)
-        already_scrolled_down = any(h.tool == "scroll" and h.detail == "down" for h in inp.action_history)
-        if offscreen_match or (has_scrollbar and not already_scrolled_down):
+        already_scrolled_down = any(
+            h.tool == "scroll" and "down" in h.detail.lower() for h in inp.action_history
+        )
+        if offscreen_match and not already_scrolled_down:
             return ReasonerOutput(
                 diagnosis="scrolled_out",
-                reasoning_brief="Target may be below the current fold; scroll down to inspect.",
+                reasoning_brief="Target is offscreen inside a scrollable container; scroll down to reveal it.",
                 status="execute_action",
                 found=True,
                 next_action=ReasonerNextAction(
@@ -213,6 +215,18 @@ class HeuristicReasoner:
                         target_queries=[name],
                     ),
                 )
+
+        # 4b. Fallback scroll if a scrollbar exists and we haven't scrolled down yet
+        if has_scrollbar and not already_scrolled_down:
+            return ReasonerOutput(
+                diagnosis="scrolled_out",
+                reasoning_brief="Target may be below the current fold; scroll down to inspect.",
+                status="execute_action",
+                found=True,
+                next_action=ReasonerNextAction(
+                    tool="scroll", scroll_direction="down", scroll_amount=4
+                ),
+            )
 
         # 5. Backtrack if inside a sub-panel with a Back button
         back_node = next(
