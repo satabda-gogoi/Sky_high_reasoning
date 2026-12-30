@@ -1,0 +1,41 @@
+project:
+  name: Sky_high_reasoning
+  repo: https://github.com/satabda-gogoi/Sky_high_reasoning
+
+model:
+  base_model: unsloth/Qwen3-1.7B
+  fallback_ultra_light_model: unsloth/Qwen3-0.6B
+  max_seq_length: 2048
+  load_in_4bit: true
+  gguf_quantization: q4_k_m
+
+training:
+  lora_r: 16
+  lora_alpha: 16
+  lora_dropout: 0.0
+  learning_rate: 2.0e-4
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4
+  warmup_ratio: 0.05
+  seed: 3407
+
+capture:
+  max_ui_depth: 5
+  max_ui_nodes: 90
+  include_offscreen: true
+  enable_ocr: true
+  screenshot_format: png
+
+agent:
+  max_reasoner_steps: 8
+  fast_vision_confidence_threshold: 0.55
+  click_delay_seconds: 0.35
+
+local_inference:
+  backend: ollama  # options: llama_cpp | ollama | heuristic_fallback
+  gguf_path: models/sky_high_reasoning-q4_k_m.gguf
+  ollama_url: http://localhost:11434/api/chat
+  ollama_model: sky_high_reasoning
+  temperature: 0.1
+  max_tokens: 384
