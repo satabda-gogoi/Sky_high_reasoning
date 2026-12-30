@@ -214,24 +214,24 @@ class HeuristicReasoner:
                     ),
                 )
 
-        # 5. Backtrack if inside a sub-panel with a Back button and recent navigation
+        # 5. Backtrack if inside a sub-panel with a Back button
         back_node = next(
             (n for n in inp.ui_tree if n.name and "back" in n.name.lower() and n.is_enabled),
             None,
         )
-        if back_node and inp.action_history:
-            last = inp.action_history[-1]
-            if last.tool != "go_back":
-                return ReasonerOutput(
-                    diagnosis="wrong_subtree",
-                    reasoning_brief=f"Current panel lacks the target; click '{back_node.name}' to go back.",
-                    status="go_back",
-                    found=True,
-                    next_action=ReasonerNextAction(
-                        tool="go_back",
-                        target_queries=[back_node.name, "Back"],
-                    ),
-                )
+        last_was_back = bool(inp.action_history and inp.action_history[-1].tool == "go_back")
+        back_attempts = sum(1 for h in inp.action_history if h.tool == "go_back")
+        if back_node and not last_was_back and back_attempts < 2:
+            return ReasonerOutput(
+                diagnosis="wrong_subtree",
+                reasoning_brief=f"Current panel lacks the target; click '{back_node.name}' to go back.",
+                status="go_back",
+                found=True,
+                next_action=ReasonerNextAction(
+                    tool="go_back",
+                    target_queries=[back_node.name, "Back"],
+                ),
+            )
 
         # 6. Exhausted -> fail cleanly
         return ReasonerOutput(
