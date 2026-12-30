@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+
+# Raw captured data & large model weights (keep schemas & processed splits or track via HF/Drive)
+data/raw/
+data/test_runs/
+models/*.gguf
+models/*.bin
+models/*.safetensors
+outputs/
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.env
