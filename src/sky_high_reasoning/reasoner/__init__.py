@@ -4,6 +4,8 @@ from .inference import (
     HeuristicReasoner,
     LlamaCppReasoner,
     OllamaReasoner,
+    OllamaVisionReasoner,
+    OpenAIVisionReasoner,
     ReasonerClient,
     build_reasoner,
 )
@@ -17,6 +19,8 @@ __all__ = [
     "HeuristicReasoner",
     "LlamaCppReasoner",
     "OllamaReasoner",
+    "OllamaVisionReasoner",
+    "OpenAIVisionReasoner",
     "REASONER_SYSTEM_PROMPT",
     "ReasonerClient",
     "build_reasoner",

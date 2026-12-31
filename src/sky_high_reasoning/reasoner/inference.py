@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import re
 import urllib.request
 from pathlib import Path
 from typing import Protocol
+
+from PIL import Image
 
 from sky_high_reasoning.dataset.synthesizer import SYNONYM_MAP
 from sky_high_reasoning.reasoner.prompt_builder import (
@@ -21,7 +25,27 @@ from sky_high_reasoning.schemas import (
 
 
 class ReasonerClient(Protocol):
-    def reason(self, inp: ReasonerInput) -> ReasonerOutput: ...
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput: ...
+
+
+def _encode_image_b64(
+    image: Image.Image | None,
+    screenshot_path: str | None = None,
+    max_edge: int = 960,
+    fmt: str = "WEBP",
+) -> str | None:
+    img = image
+    if img is None and screenshot_path and Path(screenshot_path).exists():
+        img = Image.open(screenshot_path)
+    if img is None:
+        return None
+    rgb = img.convert("RGB")
+    if max(rgb.size) > max_edge:
+        rgb = rgb.copy()
+        rgb.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    rgb.save(buf, format=fmt, quality=75)
+    return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def _extract_json_object(raw: str) -> str:
@@ -50,7 +74,8 @@ class OllamaReasoner:
         self.temperature = temperature
         self.timeout_seconds = timeout_seconds
 
-    def reason(self, inp: ReasonerInput) -> ReasonerOutput:
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput:
+        _ = image
         body = {
             "model": self.model,
             "stream": False,
@@ -93,7 +118,8 @@ class LlamaCppReasoner:
         self.temperature = temperature
         self.max_tokens = max_tokens
 
-    def reason(self, inp: ReasonerInput) -> ReasonerOutput:
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput:
+        _ = image
         response = self._llm.create_chat_completion(
             messages=[
                 {"role": "system", "content": REASONER_SYSTEM_PROMPT},
@@ -104,6 +130,109 @@ class LlamaCppReasoner:
             response_format={"type": "json_object"},
         )
         content = response["choices"][0]["message"]["content"]
+        return ReasonerOutput.model_validate_json(_extract_json_object(content))
+
+
+class OllamaVisionReasoner:
+    """Multimodal Ollama VLM Reasoner (e.g. qwen3-vl:2b or custom fine-tuned GGUF+mmproj)."""
+
+    def __init__(
+        self,
+        model: str = "qwen3-vl:2b",
+        url: str = "http://localhost:11434/api/chat",
+        temperature: float = 0.1,
+        timeout_seconds: float = 45.0,
+    ) -> None:
+        self.model = model
+        self.url = url
+        self.temperature = temperature
+        self.timeout_seconds = timeout_seconds
+
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput:
+        b64 = _encode_image_b64(image, inp.screenshot_path, fmt="PNG")
+        user_msg: dict = {"role": "user", "content": format_reasoner_prompt(inp)}
+        if b64 is not None:
+            user_msg["images"] = [b64]
+
+        body = {
+            "model": self.model,
+            "stream": False,
+            "format": "json",
+            "options": {"temperature": self.temperature},
+            "messages": [
+                {"role": "system", "content": REASONER_SYSTEM_PROMPT},
+                user_msg,
+            ],
+        }
+        req = urllib.request.Request(
+            self.url,
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        content = payload["message"]["content"]
+        return ReasonerOutput.model_validate_json(_extract_json_object(content))
+
+
+class OpenAIVisionReasoner:
+    """Calls a Colab T4 / vLLM OpenAI-compatible vision endpoint or /reason proxy."""
+
+    def __init__(
+        self,
+        endpoint_url: str,
+        model: str = "sky_high_reasoning_vlm",
+        token: str = "",
+        temperature: float = 0.1,
+        max_tokens: int = 384,
+        timeout_seconds: float = 30.0,
+    ) -> None:
+        self.endpoint_url = endpoint_url.rstrip("/")
+        self.model = model
+        self.token = token
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.timeout_seconds = timeout_seconds
+
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput:
+        b64 = _encode_image_b64(image, inp.screenshot_path, fmt="WEBP")
+        user_content: list[dict] = []
+        if b64 is not None:
+            user_content.append(
+                {"type": "image_url", "image_url": {"url": f"data:image/webp;base64,{b64}"}}
+            )
+        user_content.append({"type": "text", "text": format_reasoner_prompt(inp)})
+
+        body = {
+            "model": self.model,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "messages": [
+                {"role": "system", "content": REASONER_SYSTEM_PROMPT},
+                {"role": "user", "content": user_content},
+            ],
+        }
+        headers = {"Content-Type": "application/json"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        target_url = (
+            self.endpoint_url
+            if self.endpoint_url.endswith(("/chat/completions", "/reason"))
+            else f"{self.endpoint_url}/v1/chat/completions"
+        )
+        req = urllib.request.Request(
+            target_url,
+            data=json.dumps(body).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if "choices" in payload:
+            content = payload["choices"][0]["message"]["content"]
+        else:
+            content = payload.get("content", json.dumps(payload))
         return ReasonerOutput.model_validate_json(_extract_json_object(content))
 
 
@@ -126,7 +255,8 @@ class HeuristicReasoner:
         "☰",
     )
 
-    def reason(self, inp: ReasonerInput) -> ReasonerOutput:
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput:
+        _ = image
         tried_lower = {q.lower().strip() for q in inp.tried_queries}
         goal_low = inp.goal.lower()
 
@@ -260,14 +390,22 @@ class HeuristicReasoner:
 def build_reasoner(
     backend: str = "heuristic_fallback",
     gguf_path: str | Path = "models/sky_high_reasoning-q4_k_m.gguf",
-    ollama_model: str = "sky_high_reasoning",
+    ollama_model: str = "qwen3-vl:2b",
     ollama_url: str = "http://localhost:11434/api/chat",
+    remote_url: str = "",
+    remote_token: str = "",
 ) -> ReasonerClient:
-    """Factory that loads the requested local Reasoner backend."""
+    """Factory that loads the requested local or remote Vision/Text Reasoner backend."""
     if backend == "llama_cpp":
         if not Path(gguf_path).exists():
             raise FileNotFoundError(f"GGUF model not found at {gguf_path}")
         return LlamaCppReasoner(model_path=gguf_path)
+    if backend == "ollama_vision":
+        return OllamaVisionReasoner(model=ollama_model, url=ollama_url)
+    if backend == "openai_vision":
+        if not remote_url:
+            raise ValueError("remote_url is required for openai_vision backend")
+        return OpenAIVisionReasoner(endpoint_url=remote_url, token=remote_token)
     if backend == "ollama":
         return OllamaReasoner(model=ollama_model, url=ollama_url)
     return HeuristicReasoner()
