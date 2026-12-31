@@ -101,6 +101,84 @@ class HTTPFastVisionClient:
         )
 
 
+def format_sky_high_prompt(query: str) -> str:
+    """Match FlyHigh/Sky High v7 grounding prompt format."""
+    text = query.strip()
+    if not text.startswith("Target:"):
+        text = f"Target: Click '{text}'"
+    if "JSON coordinates" not in text:
+        text = f"{text.rstrip('.')}. Return only normalized [0-1000] JSON coordinates."
+    return text
+
+
+class SkyHighInstantClient:
+    """Native Fast Vision adapter matching FlyHigh (/ground WebP + [0..1000] coords)."""
+
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        window_origin: Callable[[], tuple[int, int, int, int]] | None = None,
+        max_edge: int = 960,
+        webp_quality: int = 75,
+        timeout_seconds: float = 15.0,
+    ) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.token = token
+        self.window_origin = window_origin
+        self.max_edge = max_edge
+        self.webp_quality = webp_quality
+        self.timeout_seconds = timeout_seconds
+
+    def _encode_webp(self, image: Image.Image) -> bytes:
+        rgb = image.convert("RGB")
+        if max(rgb.size) > self.max_edge:
+            rgb = rgb.copy()
+            rgb.thumbnail((self.max_edge, self.max_edge), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        rgb.save(buf, format="WEBP", quality=self.webp_quality)
+        return buf.getvalue()
+
+    def locate(self, image: Image.Image, query: str) -> FastVisionResult:
+        webp_bytes = self._encode_webp(image)
+        prompt = format_sky_high_prompt(query)
+        req = urllib.request.Request(
+            f"{self.base_url}/ground",
+            data=webp_bytes,
+            headers={
+                "Authorization": f"Bearer {self.token}",
+                "X-Prompt": prompt,
+                "Content-Type": "application/octet-stream",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            return FastVisionResult(found=False, confidence=0.0, error_type="not_found")
+
+        if "x" not in data or "y" not in data or data["x"] is None or data["y"] is None:
+            return FastVisionResult(found=False, confidence=0.0, error_type="not_found")
+
+        nx = max(0, min(1000, int(data["x"])))
+        ny = max(0, min(1000, int(data["y"])))
+        if self.window_origin is not None:
+            ox, oy, rw, rh = self.window_origin()
+        else:
+            ox, oy, rw, rh = 0, 0, image.width, image.height
+
+        sx = ox + round(nx * max(1, rw) / 1000.0)
+        sy = oy + round(ny * max(1, rh) / 1000.0)
+        return FastVisionResult(
+            found=True,
+            x=int(sx),
+            y=int(sy),
+            confidence=float(data.get("confidence", 0.9)),
+            matched_label=query,
+        )
+
+
 class UIAFallbackFastVisionMock:
     """Fast Vision test adapter that resolves exact visible widget labels on screen."""
 

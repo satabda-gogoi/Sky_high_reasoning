@@ -4,6 +4,7 @@ from .fast_vision import (
     FastVisionClient,
     FastVisionResult,
     HTTPFastVisionClient,
+    SkyHighInstantClient,
     UIAFallbackFastVisionMock,
 )
 from .router import AgentRunResult, AgentTraceStep, DualModelRouter
@@ -17,5 +18,6 @@ __all__ = [
     "FastVisionClient",
     "FastVisionResult",
     "HTTPFastVisionClient",
+    "SkyHighInstantClient",
     "UIAFallbackFastVisionMock",
 ]
