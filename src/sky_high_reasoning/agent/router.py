@@ -157,7 +157,10 @@ class DualModelRouter:
                 step_budget_remaining=remaining,
                 screenshot_path=snap.screenshot_path,
             )
-            r_out = self.reasoner.reason(r_in)
+            try:
+                r_out = self.reasoner.reason(r_in, image=snap.image)
+            except TypeError:
+                r_out = self.reasoner.reason(r_in)
 
             if not r_out.found or r_out.status == "not_found" or r_out.next_action.tool == "none":
                 trace.append(
