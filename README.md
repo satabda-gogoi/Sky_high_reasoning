@@ -31,24 +31,30 @@ Ultra-lightweight **Reasoner SLM** (`unsloth/Qwen3-1.7B` fine-tuned via QLoRA on
 
 2. **Capture real hidden-UI trajectories on Windows**:
    ```powershell
+   uv run python -m sky_high_reasoning.capture.windows_harvester --mode sandbox
    uv run python -m sky_high_reasoning.capture.trajectory_recorder --goal "Enable Dark Mode"
    ```
 
 3. **Build processed training splits (`train.jsonl` / `val.jsonl`)**:
    ```powershell
-   uv run python -m sky_high_reasoning.dataset.formatter --per-category 100
+   uv run python -m sky_high_reasoning.dataset.formatter --per-category 450
    ```
 
-4. **Fine-tune `unsloth/Qwen3-1.7B` on Google Colab (Free T4 GPU)**:
+4. **Evaluate Reasoner accuracy & latency offline**:
+   ```powershell
+   uv run python -m sky_high_reasoning.reasoner.eval --backend heuristic_fallback --max-val 150
+   ```
+
+5. **Fine-tune `unsloth/Qwen3-1.7B` on Google Colab (Free T4 GPU)**:
    Open `notebooks/finetune_reasoner_colab.ipynb` in Colab, run all cells to clone this repo, fine-tune with 4-bit QLoRA, evaluate validation accuracy, and export `Q4_K_M` `.gguf`.
 
-5. **Run the Interactive Hidden-UI Manual Test GUI**:
+6. **Run the Interactive Hidden-UI Manual Test GUI**:
    ```powershell
    uv run python -m sky_high_reasoning.test_gui.app
    ```
    Pick a hidden target (e.g., `Diagnostics Export`, `Enable Turbo Cache`, `Secret Reset Token`, `Dark Theme`, or `Quantum Teleport Button`), choose `heuristic_fallback`, `ollama`, or your exported `.gguf` (`llama_cpp`), and click **Run Reasoner Loop** to watch real clicks + per-change screenshots drive the Reasoner until found or `found=False`.
 
-6. **Run automated tests**:
+7. **Run automated tests**:
    ```powershell
    uv run pytest -v
    ```
