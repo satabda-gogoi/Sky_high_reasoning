@@ -9,9 +9,11 @@ dist/
 build/
 .pytest_cache/
 
-# Raw captured data & large model weights (keep schemas & processed splits or track via HF/Drive)
+# Raw captured data, multimodal image packs, & large model weights
 data/raw/
 data/test_runs/
+data/vlm_dataset/
+*.zip
 models/*.gguf
 models/*.bin
 models/*.safetensors
