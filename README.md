@@ -1,6 +1,6 @@
 # Sky_High_Reasoning
 
-Ultra-lightweight **Reasoner SLM** (`unsloth/Qwen3-1.7B` fine-tuned via QLoRA on Google Colab T4 and exported to `Q4_K_M` GGUF) built as the escalation brain for a dual-model Windows computer-use agent.
+Ultra-lightweight **Multimodal Vision-Language Reasoner** (`unsloth/Qwen3-VL-2B-Instruct-bnb-4bit` fine-tuned via QLoRA on Google Colab T4 and exported to `Q4_K_M` GGUF / LoRA) built as the escalation brain for **Sky High Instant v7** (`FlyHigh`) on Windows.
 
 ## How It Works
 1. **Fast Vision** handles immediate visual clicks and **2-point drags** (running twice for start and end coordinates).
@@ -29,13 +29,14 @@ Ultra-lightweight **Reasoner SLM** (`unsloth/Qwen3-1.7B` fine-tuned via QLoRA on
    ```
    *(Optional local OCR / GGUF runtime: `uv sync --python 3.12 --extra dev --extra ocr --extra local-llm`)*
 
-2. **Capture real hidden-UI trajectories on Windows**:
+2. **Capture multimodal laptop screenshots (Sandbox + Icon UI + Windows apps) & build Colab VLM zip**:
    ```powershell
-   uv run python -m sky_high_reasoning.capture.windows_harvester --mode sandbox
-   uv run python -m sky_high_reasoning.capture.trajectory_recorder --goal "Enable Dark Mode"
+   uv run python -m sky_high_reasoning.capture.vision_dataset_collector
+   uv run python -m sky_high_reasoning.dataset.vlm_export
    ```
+   *(Reuses `E:\Projects\FlyHigh\sky_high_unsloth_v7.zip` + your laptop captures into `sky_high_reasoning_vlm_dataset.zip`.)*
 
-3. **Build processed training splits (`train.jsonl` / `val.jsonl`)**:
+3. **Build text/UIA training splits (`data/processed/train.jsonl` / `val.jsonl`)**:
    ```powershell
    uv run python -m sky_high_reasoning.dataset.formatter --per-category 450
    ```
@@ -45,14 +46,14 @@ Ultra-lightweight **Reasoner SLM** (`unsloth/Qwen3-1.7B` fine-tuned via QLoRA on
    uv run python -m sky_high_reasoning.reasoner.eval --backend heuristic_fallback --max-val 150
    ```
 
-5. **Fine-tune `unsloth/Qwen3-1.7B` on Google Colab (Free T4 GPU)**:
-   Open `notebooks/finetune_reasoner_colab.ipynb` in Colab, run all cells to clone this repo, fine-tune with 4-bit QLoRA, evaluate validation accuracy, and export `Q4_K_M` `.gguf`.
+5. **Fine-tune `unsloth/Qwen3-VL-2B-Instruct-bnb-4bit` on Google Colab (Free T4 GPU)**:
+   Upload `sky_high_reasoning_vlm_dataset.zip` to Google Drive (or Colab), open `notebooks/finetune_reasoner_colab.ipynb` in Colab, run all cells to fine-tune with `FastVisionModel` + `UnslothVisionDataCollator`, evaluate validation accuracy, and export `sky_high_reasoning_lora_v1.zip` + `Q4_K_M` `.gguf` (or host via `training/serve_reasoner_colab.py`).
 
 6. **Run the Interactive Hidden-UI Manual Test GUI**:
    ```powershell
    uv run python -m sky_high_reasoning.test_gui.app
    ```
-   Pick a hidden target (e.g., `Diagnostics Export`, `Enable Turbo Cache`, `Secret Reset Token`, `Dark Theme`, or `Quantum Teleport Button`), choose `heuristic_fallback`, `ollama`, or your exported `.gguf` (`llama_cpp`), and click **Run Reasoner Loop** to watch real clicks + per-change screenshots drive the Reasoner until found or `found=False`.
+   Pick a hidden target, select your Reasoner backend (`heuristic_fallback`, `ollama_vision`, `openai_vision`, `llama_cpp`) and Fast Vision mode (`mock` or `skyhigh_instant` with your Colab tunnel URL & token), and click **Run Reasoner Loop**.
 
 7. **Run automated tests**:
    ```powershell
