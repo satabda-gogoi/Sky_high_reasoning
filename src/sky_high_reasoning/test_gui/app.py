@@ -10,7 +10,10 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, ttk
 
-from sky_high_reasoning.agent.fast_vision import UIAFallbackFastVisionMock
+from sky_high_reasoning.agent.fast_vision import (
+    SkyHighInstantClient,
+    UIAFallbackFastVisionMock,
+)
 from sky_high_reasoning.agent.router import DualModelRouter, ScreenStateSnapshot
 from sky_high_reasoning.agent.tools import ActionExecutor
 from sky_high_reasoning.capture.screen_capture import (
@@ -92,13 +95,13 @@ class HiddenUITestApp:
                 command=lambda v=val: self.query_var.set(v),
             ).pack(fill="x", pady=1)
 
-        backend_frame = ttk.LabelFrame(ctrl, text="Reasoner Backend", padding=6)
+        backend_frame = ttk.LabelFrame(ctrl, text="Reasoner & Fast Vision Backends", padding=6)
         backend_frame.pack(fill="x", pady=(0, 8))
         self.backend_var = tk.StringVar(value="heuristic_fallback")
         ttk.Combobox(
             backend_frame,
             textvariable=self.backend_var,
-            values=["heuristic_fallback", "ollama", "llama_cpp"],
+            values=["heuristic_fallback", "ollama_vision", "openai_vision", "ollama", "llama_cpp"],
             state="readonly",
         ).pack(fill="x", pady=2)
 
@@ -110,9 +113,25 @@ class HiddenUITestApp:
             side="right", padx=(4, 0)
         )
 
-        self.ollama_model_var = tk.StringVar(value="sky_high_reasoning")
-        ttk.Label(backend_frame, text="Ollama model name (if ollama selected):").pack(anchor="w")
+        self.ollama_model_var = tk.StringVar(value="qwen3-vl:2b")
+        ttk.Label(backend_frame, text="Ollama model (e.g. qwen3-vl:2b / sky_high_reasoning):").pack(anchor="w")
         ttk.Entry(backend_frame, textvariable=self.ollama_model_var).pack(fill="x")
+
+        self.fv_mode_var = tk.StringVar(value="mock")
+        ttk.Label(backend_frame, text="Fast Vision mode (mock vs SkyHigh Instant v7):").pack(anchor="w", pady=(4, 0))
+        ttk.Combobox(
+            backend_frame,
+            textvariable=self.fv_mode_var,
+            values=["mock", "skyhigh_instant"],
+            state="readonly",
+        ).pack(fill="x", pady=2)
+
+        self.tunnel_url_var = tk.StringVar(value="")
+        self.tunnel_token_var = tk.StringVar(value="")
+        ttk.Label(backend_frame, text="Colab Tunnel URL (for openai_vision / SkyHigh Instant):").pack(anchor="w")
+        ttk.Entry(backend_frame, textvariable=self.tunnel_url_var).pack(fill="x")
+        ttk.Label(backend_frame, text="Bearer Token:").pack(anchor="w")
+        ttk.Entry(backend_frame, textvariable=self.tunnel_token_var, show="*").pack(fill="x")
 
         self.real_mouse_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(
@@ -435,6 +454,8 @@ class HiddenUITestApp:
                 backend=self.backend_var.get(),
                 gguf_path=self.model_path_var.get(),
                 ollama_model=self.ollama_model_var.get(),
+                remote_url=self.tunnel_url_var.get().strip(),
+                remote_token=self.tunnel_token_var.get().strip(),
             )
             nodes_cache: list[UIElementNode] = []
             rect_cache = [(0, 0, 1040, 680)]
@@ -451,10 +472,17 @@ class HiddenUITestApp:
                 )
                 return snap
 
-            fast_vision = UIAFallbackFastVisionMock(
-                nodes_provider=lambda: list(nodes_cache),
-                window_origin=lambda: rect_cache[0],
-            )
+            if self.fv_mode_var.get() == "skyhigh_instant" and self.tunnel_url_var.get().strip():
+                fast_vision = SkyHighInstantClient(
+                    base_url=self.tunnel_url_var.get().strip(),
+                    token=self.tunnel_token_var.get().strip(),
+                    window_origin=lambda: rect_cache[0],
+                )
+            else:
+                fast_vision = UIAFallbackFastVisionMock(
+                    nodes_provider=lambda: list(nodes_cache),
+                    window_origin=lambda: rect_cache[0],
+                )
             executor = ActionExecutor(
                 dry_run=not self.real_mouse_var.get(),
                 settle_seconds=0.45,
