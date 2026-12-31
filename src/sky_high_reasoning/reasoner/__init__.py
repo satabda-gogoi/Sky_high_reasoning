@@ -7,7 +7,11 @@ from .inference import (
     ReasonerClient,
     build_reasoner,
 )
-from .prompt_builder import REASONER_SYSTEM_PROMPT, format_reasoner_prompt
+from .prompt_builder import (
+    REASONER_SYSTEM_PROMPT,
+    build_vlm_messages,
+    format_reasoner_prompt,
+)
 
 __all__ = [
     "HeuristicReasoner",
@@ -16,5 +20,6 @@ __all__ = [
     "REASONER_SYSTEM_PROMPT",
     "ReasonerClient",
     "build_reasoner",
+    "build_vlm_messages",
     "format_reasoner_prompt",
 ]
