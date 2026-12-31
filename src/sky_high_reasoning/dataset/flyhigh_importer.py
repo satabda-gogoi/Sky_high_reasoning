@@ -180,42 +180,43 @@ def import_flyhigh_v7_zip(
 
                 win_info = ActiveWindowInfo(process_name=app_name, title=app_name)
 
-                # 1. Hidden-in-menu / opener sample if an expandable or menu-like control exists
+                # 1. Hidden-in-menu / opener samples (up to 3 distinct hidden targets per screen)
                 openers = [n for n in ui_nodes if n.is_expandable]
                 if openers:
-                    opener = rng.choice(openers)
                     hidden_pool = _APP_HIDDEN_TARGETS.get(app_name, ["Advanced Settings", "More Options"])
-                    hidden_target = rng.choice(hidden_pool)
-                    r_in = ReasonerInput(
-                        goal=f"Find and click {hidden_target}",
-                        active_window=win_info,
-                        fast_vision_failure=FastVisionFailure(
-                            query=hidden_target, error_type="not_found", confidence=0.11
-                        ),
-                        ui_tree=ui_nodes[:50],
-                        tried_queries=[hidden_target],
-                        step_budget_remaining=rng.randint(4, 8),
-                    )
-                    r_out = ReasonerOutput(
-                        diagnosis="hidden_in_menu",
-                        reasoning_brief=f"'{hidden_target}' is not visible on {app_name}; click '{opener.name}' to inspect inside.",
-                        status="delegate_fast_vision",
-                        found=True,
-                        next_action=ReasonerNextAction(
-                            tool="fast_vision_click",
-                            target_queries=[opener.name],
-                        ),
-                    )
-                    out_rows.append(
-                        {
-                            "category": "hidden_in_menu",
-                            "source": "flyhigh_v7",
-                            "app_name": app_name,
-                            "messages": build_vlm_messages(r_in, rel_ref, r_out),
-                        }
-                    )
+                    for idx_h, hidden_target in enumerate(hidden_pool[:3]):
+                        opener = openers[idx_h % len(openers)]
+                        r_in = ReasonerInput(
+                            goal=f"Find and click {hidden_target}",
+                            active_window=win_info,
+                            fast_vision_failure=FastVisionFailure(
+                                query=hidden_target, error_type="not_found", confidence=0.11
+                            ),
+                            ui_tree=ui_nodes[:50],
+                            tried_queries=[hidden_target],
+                            step_budget_remaining=rng.randint(4, 8),
+                        )
+                        r_out = ReasonerOutput(
+                            diagnosis="hidden_in_menu",
+                            reasoning_brief=f"'{hidden_target}' is not visible on {app_name}; click '{opener.name}' to inspect inside.",
+                            status="delegate_fast_vision",
+                            found=True,
+                            next_action=ReasonerNextAction(
+                                tool="fast_vision_click",
+                                target_queries=[opener.name],
+                            ),
+                        )
+                        out_rows.append(
+                            {
+                                "category": "hidden_in_menu",
+                                "source": "flyhigh_v7",
+                                "app_name": app_name,
+                                "messages": build_vlm_messages(r_in, rel_ref, r_out),
+                            }
+                        )
 
-                # 2. Alternate name sample using real UI control
+                # 2. Alternate name samples using real UI controls (up to 2 per screen)
+                alt_added = 0
                 for n in ui_nodes:
                     alias_pair = _find_alias_for_label(n.name)
                     if alias_pair is not None:
@@ -248,78 +249,81 @@ def import_flyhigh_v7_zip(
                                 "messages": build_vlm_messages(r_in, rel_ref, r_out),
                             }
                         )
-                        break
+                        alt_added += 1
+                        if alt_added >= 2:
+                            break
 
-                # 3. 2-point drag delegation sample if 2+ controls exist
+                # 3. 2-point drag delegation samples if 2+ controls exist
                 if len(ui_nodes) >= 2:
-                    c1, c2 = rng.sample(ui_nodes, 2)
-                    goal_drag = f"Drag {c1.name} to {c2.name}"
+                    for _ in range(min(2, len(ui_nodes) // 2)):
+                        c1, c2 = rng.sample(ui_nodes, 2)
+                        goal_drag = f"Drag {c1.name} to {c2.name}"
+                        r_in = ReasonerInput(
+                            goal=goal_drag,
+                            active_window=win_info,
+                            fast_vision_failure=FastVisionFailure(
+                                query=goal_drag, error_type="no_effect", confidence=0.35
+                            ),
+                            ui_tree=ui_nodes[:50],
+                            tried_queries=[goal_drag],
+                            step_budget_remaining=rng.randint(4, 8),
+                        )
+                        r_out = ReasonerOutput(
+                            diagnosis="needs_drag",
+                            reasoning_brief="Dragging needs two endpoints; delegate both source and destination to Fast Vision.",
+                            status="delegate_fast_vision",
+                            found=True,
+                            next_action=ReasonerNextAction(
+                                tool="fast_vision_drag",
+                                drag_from_query=c1.name,
+                                drag_to_query=c2.name,
+                            ),
+                        )
+                        out_rows.append(
+                            {
+                                "category": "needs_drag",
+                                "source": "flyhigh_v7",
+                                "app_name": app_name,
+                                "messages": build_vlm_messages(r_in, rel_ref, r_out),
+                            }
+                        )
+
+                # 4. Hard negatives (2 distinct impossible controls per real Windows screen)
+                for neg in rng.sample(_UNRELATED_NEGATIVES, 2):
                     r_in = ReasonerInput(
-                        goal=goal_drag,
+                        goal=f"Find and click {neg}",
                         active_window=win_info,
                         fast_vision_failure=FastVisionFailure(
-                            query=goal_drag, error_type="no_effect", confidence=0.35
+                            query=neg, error_type="not_found", confidence=0.03, attempts=3
                         ),
                         ui_tree=ui_nodes[:50],
-                        tried_queries=[goal_drag],
-                        step_budget_remaining=rng.randint(4, 8),
+                        action_history=[
+                            ActionHistoryEntry(
+                                step=1,
+                                tool="scroll",
+                                detail="scroll(down)",
+                                result="checked viewport",
+                                screen_changed=False,
+                            )
+                        ],
+                        tried_queries=[neg, ui_nodes[0].name],
+                        step_budget_remaining=1,
                     )
                     r_out = ReasonerOutput(
-                        diagnosis="needs_drag",
-                        reasoning_brief="Dragging needs two endpoints; delegate both source and destination to Fast Vision.",
-                        status="delegate_fast_vision",
-                        found=True,
-                        next_action=ReasonerNextAction(
-                            tool="fast_vision_drag",
-                            drag_from_query=c1.name,
-                            drag_to_query=c2.name,
-                        ),
+                        diagnosis="impossible",
+                        reasoning_brief=f"'{neg}' does not exist in {app_name} based on the screenshot and UI controls.",
+                        status="not_found",
+                        found=False,
+                        next_action=ReasonerNextAction(tool="none"),
                     )
                     out_rows.append(
                         {
-                            "category": "needs_drag",
+                            "category": "impossible",
                             "source": "flyhigh_v7",
                             "app_name": app_name,
                             "messages": build_vlm_messages(r_in, rel_ref, r_out),
                         }
                     )
-
-                # 4. Hard negative (impossible on this real Windows screen)
-                neg = rng.choice(_UNRELATED_NEGATIVES)
-                r_in = ReasonerInput(
-                    goal=f"Find and click {neg}",
-                    active_window=win_info,
-                    fast_vision_failure=FastVisionFailure(
-                        query=neg, error_type="not_found", confidence=0.03, attempts=3
-                    ),
-                    ui_tree=ui_nodes[:50],
-                    action_history=[
-                        ActionHistoryEntry(
-                            step=1,
-                            tool="scroll",
-                            detail="scroll(down)",
-                            result="checked viewport",
-                            screen_changed=False,
-                        )
-                    ],
-                    tried_queries=[neg, ui_nodes[0].name],
-                    step_budget_remaining=1,
-                )
-                r_out = ReasonerOutput(
-                    diagnosis="impossible",
-                    reasoning_brief=f"'{neg}' does not exist in {app_name} based on the screenshot and UI controls.",
-                    status="not_found",
-                    found=False,
-                    next_action=ReasonerNextAction(tool="none"),
-                )
-                out_rows.append(
-                    {
-                        "category": "impossible",
-                        "source": "flyhigh_v7",
-                        "app_name": app_name,
-                        "messages": build_vlm_messages(r_in, rel_ref, r_out),
-                    }
-                )
 
             splits[split_name] = out_rows
 
