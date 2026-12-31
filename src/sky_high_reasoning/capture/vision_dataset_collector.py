@@ -171,6 +171,10 @@ def _find_hwnd_by_title(substr: str, timeout_sec: float = 8.0) -> int | None:
     return None
 
 
+def _close_hwnd(hwnd: int) -> None:
+    ctypes.windll.user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
+
+
 def harvest_browser_icon_sandbox(
     output_root: str | Path = "data/raw",
     enable_ocr: bool = False,
@@ -183,11 +187,12 @@ def harvest_browser_icon_sandbox(
     root = Path(output_root)
     saved: list[Path] = []
 
-    with tempfile.TemporaryDirectory(prefix="sky_high_vlm_browser_") as tmp:
+    with tempfile.TemporaryDirectory(
+        prefix="sky_high_vlm_browser_", ignore_cleanup_errors=True
+    ) as tmp:
         tmp_dir = Path(tmp)
         html_path = tmp_dir / "icon_studio.html"
         html_path.write_text(_HTML_ICON_HIDDEN_UI, encoding="utf-8")
-        profile_dir = tmp_dir / "profile"
 
         views = [
             ("home", "Open Diagnostics Export via icon menu", "More Options Overflow"),
@@ -198,20 +203,21 @@ def harvest_browser_icon_sandbox(
         ]
 
         for view_name, goal, action_label in views:
+            profile_dir = tmp_dir / f"profile_{view_name}"
             url = f"{html_path.as_uri()}?view={view_name}"
             proc = subprocess.Popen(
                 [
                     str(browser),
                     f"--user-data-dir={profile_dir}",
-                    "--new-window",
+                    f"--app={url}",
                     "--no-first-run",
                     "--no-default-browser-check",
                     "--window-size=1100,720",
-                    url,
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            hwnd = None
             try:
                 hwnd = _find_hwnd_by_title("SkyHigh VLM Icon", timeout_sec=8.0)
                 if hwnd is None:
@@ -257,6 +263,9 @@ def harvest_browser_icon_sandbox(
                 )
                 saved.append(ep_dir)
             finally:
+                if hwnd is not None:
+                    _close_hwnd(hwnd)
+                    time.sleep(0.3)
                 proc.terminate()
                 try:
                     proc.wait(timeout=3.0)
@@ -265,10 +274,78 @@ def harvest_browser_icon_sandbox(
     return saved
 
 
+def harvest_builtin_windows_apps(
+    output_root: str | Path = "data/raw",
+    enable_ocr: bool = False,
+) -> list[Path]:
+    """Briefly launch standard harmless Windows apps (Notepad, Calculator, CharMap), capture UIA+WebP, and close."""
+    root = Path(output_root)
+    saved: list[Path] = []
+    specs = [
+        (["notepad.exe"], "Notepad", "notepad.exe", "Open Word wrap via View menu", "View"),
+        (["charmap.exe"], "Character Map", "charmap.exe", "Open Advanced view in Character Map", "Advanced view"),
+        (["calc.exe"], "Calculator", "ApplicationFrameHost.exe", "Switch Calculator to Scientific mode", "Open Navigation"),
+    ]
+    for cmd, title_sub, proc_name, goal, opener_hint in specs:
+        before = _find_hwnd_by_title(title_sub, timeout_sec=0.3)
+        proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        hwnd = None
+        try:
+            hwnd = _find_hwnd_by_title(title_sub, timeout_sec=6.0)
+            if hwnd is None:
+                continue
+            time.sleep(0.9)
+            rect = ctypes.wintypes.RECT()
+            if not ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                continue
+            w, h = rect.right - rect.left, rect.bottom - rect.top
+            if w < 200 or h < 150:
+                continue
+            win_info, ui_tree = inspect_window_by_hwnd(hwnd, max_depth=5, max_nodes=90)
+            if not ui_tree:
+                continue
+            img = capture_region(rect.left, rect.top, w, h)
+            ep_id = f"winapp_{cmd[0].replace('.exe', '')}_{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:4]}"
+            ep_dir = root / ep_id
+            ep_dir.mkdir(parents=True, exist_ok=True)
+            webp_path = _save_webp_resized(img, ep_dir / "step_001.webp")
+            ocr = extract_ocr_regions(img) if enable_ocr else []
+            rec = CaptureStepRecord(
+                episode_id=ep_id,
+                step_index=1,
+                timestamp_utc=datetime.now(timezone.utc).isoformat(),
+                screenshot_path=str(webp_path),
+                screenshot_hash=ep_id,
+                active_window=ActiveWindowInfo(process_name=proc_name, title=win_info.title or title_sub, width=w, height=h),
+                ui_tree=ui_tree,
+                ocr_regions=ocr,
+                user_action_type="click_left",
+                clicked_element_name=opener_hint,
+                screen_changed_after=True,
+            )
+            (ep_dir / "episode.jsonl").write_text(rec.model_dump_json() + "\n", encoding="utf-8")
+            (ep_dir / "meta.json").write_text(
+                json.dumps({"episode_id": ep_id, "goal": goal}) + "\n",
+                encoding="utf-8",
+            )
+            saved.append(ep_dir)
+        finally:
+            if before is None and hwnd is not None:
+                _close_hwnd(hwnd)
+                time.sleep(0.3)
+            if before is None:
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+    return saved
+
+
 def collect_laptop_vlm_captures(
     output_root: str | Path = "data/raw",
     include_open_windows: bool = True,
     include_browser_sandbox: bool = True,
+    include_builtin_apps: bool = True,
     enable_ocr: bool = False,
 ) -> dict[str, int]:
     """Run all safe laptop screen capture sources into data/raw/."""
@@ -276,6 +353,11 @@ def collect_laptop_vlm_captures(
     browser_dirs = (
         harvest_browser_icon_sandbox(output_root=output_root, enable_ocr=enable_ocr)
         if include_browser_sandbox
+        else []
+    )
+    builtin_dirs = (
+        harvest_builtin_windows_apps(output_root=output_root, enable_ocr=enable_ocr)
+        if include_builtin_apps
         else []
     )
     win_dirs = (
@@ -286,6 +368,7 @@ def collect_laptop_vlm_captures(
     return {
         "sandbox_episodes": len(sandbox_dirs),
         "browser_icon_views": len(browser_dirs),
+        "builtin_windows_apps": len(builtin_dirs),
         "open_windows": len(win_dirs),
     }
 
