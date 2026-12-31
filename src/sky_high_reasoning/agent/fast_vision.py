@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import base64
+import io
+import json
+import urllib.request
 from dataclasses import dataclass
 from typing import Callable, Protocol
 
@@ -34,6 +38,67 @@ def locate_drag_points(
     start = fast_vision.locate(image, from_query)
     end = fast_vision.locate(image, to_query)
     return start, end
+
+
+class HTTPFastVisionClient:
+    """Adapter for an external Fast Vision HTTP service returning screen coordinates."""
+
+    def __init__(
+        self,
+        endpoint_url: str,
+        confidence_threshold: float = 0.55,
+        timeout_seconds: float = 5.0,
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        self.endpoint_url = endpoint_url
+        self.confidence_threshold = confidence_threshold
+        self.timeout_seconds = timeout_seconds
+        self.headers = headers or {}
+
+    def locate(self, image: Image.Image, query: str) -> FastVisionResult:
+        buf = io.BytesIO()
+        image.save(buf, format="PNG")
+        b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+        payload = {
+            "query": query,
+            "image_base64": b64,
+            "width": image.width,
+            "height": image.height,
+        }
+        req_headers = {"Content-Type": "application/json", **self.headers}
+        req = urllib.request.Request(
+            self.endpoint_url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=req_headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except Exception:
+            return FastVisionResult(found=False, confidence=0.0, error_type="not_found")
+
+        found = bool(data.get("found", False))
+        conf = float(data.get("confidence", 0.0))
+        if not found:
+            return FastVisionResult(found=False, confidence=conf, error_type="not_found")
+        if conf < self.confidence_threshold:
+            return FastVisionResult(found=False, confidence=conf, error_type="low_confidence")
+
+        if "x_norm" in data and "y_norm" in data:
+            x = int(float(data["x_norm"]) * image.width)
+            y = int(float(data["y_norm"]) * image.height)
+        else:
+            x = int(data.get("x", 0))
+            y = int(data.get("y", 0))
+
+        return FastVisionResult(
+            found=True,
+            x=x,
+            y=y,
+            confidence=conf,
+            matched_label=str(data.get("matched_label", query)),
+        )
 
 
 class UIAFallbackFastVisionMock:
