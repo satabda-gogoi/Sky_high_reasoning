@@ -1,9 +1,37 @@
 [project]
 name = "sky-high-reasoning"
 version = "0.1.0"
-description = "Lightweight fine-tuned SLM Reasoner for dual-model Windows computer-use agents"
+description = "Compact multimodal Vision-Language Reasoner (Qwen3-VL-2B + Unsloth QLoRA) for hidden Windows UI discovery, failure recovery, and dual-model computer-use agents."
 readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Satabda Gogoi" }]
 requires-python = ">=3.11,<3.14"
+keywords = [
+    "computer-use",
+    "vision-language-model",
+    "gui-reasoning",
+    "windows-automation",
+    "uiautomation",
+    "qwen3-vl",
+    "unsloth",
+    "qlora",
+    "gguf",
+    "ollama",
+    "llama-cpp",
+    "sky-high",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "mss>=9.0.1",
     "pillow>=10.3.0",
@@ -13,6 +41,19 @@ dependencies = [
     "pyyaml>=6.0.1",
     "uiautomation>=2.0.20; platform_system == 'Windows'",
 ]
+
+[project.urls]
+Homepage = "https://github.com/satabda-gogoi/Sky_high_reasoning"
+Repository = "https://github.com/satabda-gogoi/Sky_high_reasoning"
+Issues = "https://github.com/satabda-gogoi/Sky_high_reasoning/issues"
+Releases = "https://github.com/satabda-gogoi/Sky_high_reasoning/releases"
+
+[project.scripts]
+sky-reason-record = "sky_high_reasoning.capture.trajectory_recorder:main"
+sky-reason-collect = "sky_high_reasoning.capture.vision_dataset_collector:main"
+sky-reason-export-vlm = "sky_high_reasoning.dataset.vlm_export:main"
+sky-reason-eval = "sky_high_reasoning.reasoner.eval:main"
+sky-reason-gui = "sky_high_reasoning.test_gui.app:main"
 
 [project.optional-dependencies]
 ocr = [
