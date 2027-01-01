@@ -101,11 +101,18 @@ class HiddenUITestApp:
         ttk.Combobox(
             backend_frame,
             textvariable=self.backend_var,
-            values=["heuristic_fallback", "ollama_vision", "openai_vision", "ollama", "llama_cpp"],
+            values=[
+                "heuristic_fallback",
+                "llama_server_vision",
+                "ollama_vision",
+                "openai_vision",
+                "ollama",
+                "llama_cpp",
+            ],
             state="readonly",
         ).pack(fill="x", pady=2)
 
-        self.model_path_var = tk.StringVar(value="models/sky_high_reasoning-q4_k_m.gguf")
+        self.model_path_var = tk.StringVar(value="models/Qwen3-VL-2B-Instruct.Q4_K_M.gguf")
         path_row = ttk.Frame(backend_frame)
         path_row.pack(fill="x", pady=2)
         ttk.Entry(path_row, textvariable=self.model_path_var).pack(side="left", fill="x", expand=True)
@@ -113,7 +120,15 @@ class HiddenUITestApp:
             side="right", padx=(4, 0)
         )
 
-        self.ollama_model_var = tk.StringVar(value="qwen3-vl:2b")
+        self.mmproj_path_var = tk.StringVar(value="models/mmproj-Qwen3-VL-2B-Instruct.F16.gguf")
+        mm_row = ttk.Frame(backend_frame)
+        mm_row.pack(fill="x", pady=2)
+        ttk.Entry(mm_row, textvariable=self.mmproj_path_var).pack(side="left", fill="x", expand=True)
+        ttk.Button(mm_row, text="mmproj", width=7, command=self._browse_mmproj).pack(
+            side="right", padx=(4, 0)
+        )
+
+        self.ollama_model_var = tk.StringVar(value="sky_high_reasoning")
         ttk.Label(backend_frame, text="Ollama model (e.g. qwen3-vl:2b / sky_high_reasoning):").pack(anchor="w")
         ttk.Entry(backend_frame, textvariable=self.ollama_model_var).pack(fill="x")
 
@@ -159,7 +174,16 @@ class HiddenUITestApp:
         )
         if chosen:
             self.model_path_var.set(chosen)
-            self.backend_var.set("llama_cpp")
+            self.backend_var.set("llama_server_vision")
+
+    def _browse_mmproj(self) -> None:
+        chosen = filedialog.askopenfilename(
+            title="Select Vision Projector mmproj GGUF",
+            filetypes=[("GGUF models", "*.gguf"), ("All files", "*.*")],
+        )
+        if chosen:
+            self.mmproj_path_var.set(chosen)
+            self.backend_var.set("llama_server_vision")
 
     def _reset_sandbox(self) -> None:
         self.current_page = "home"
@@ -453,6 +477,7 @@ class HiddenUITestApp:
             reasoner = build_reasoner(
                 backend=self.backend_var.get(),
                 gguf_path=self.model_path_var.get(),
+                mmproj_path=self.mmproj_path_var.get(),
                 ollama_model=self.ollama_model_var.get(),
                 remote_url=self.tunnel_url_var.get().strip(),
                 remote_token=self.tunnel_token_var.get().strip(),
