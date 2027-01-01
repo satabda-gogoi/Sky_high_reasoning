@@ -1,0 +1,6 @@
+# Ollama Modelfile for Sky_high_reasoning (Qwen3-VL-2B-Instruct Q4_K_M + F16 mmproj)
+FROM ./Qwen3-VL-2B-Instruct.Q4_K_M.gguf
+FROM ./mmproj-Qwen3-VL-2B-Instruct.F16.gguf
+
+PARAMETER num_ctx 4096
+PARAMETER temperature 0.1
