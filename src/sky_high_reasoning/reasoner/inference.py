@@ -387,15 +387,51 @@ class HeuristicReasoner:
         )
 
 
+class LlamaServerVisionReasoner:
+    """Runs Qwen3-VL GGUF + mmproj via llama-server's OpenAI-compatible vision API."""
+
+    def __init__(
+        self,
+        gguf_path: str | Path = "models/Qwen3-VL-2B-Instruct.Q4_K_M.gguf",
+        mmproj_path: str | Path = "models/mmproj-Qwen3-VL-2B-Instruct.F16.gguf",
+        port: int = 8081,
+        temperature: float = 0.1,
+        max_tokens: int = 384,
+    ) -> None:
+        from sky_high_reasoning.reasoner.local_server import LlamaServerManager
+
+        self.manager = LlamaServerManager(
+            gguf_path=gguf_path,
+            mmproj_path=mmproj_path,
+            port=port,
+        )
+        base_url = self.manager.ensure_running()
+        self._client = OpenAIVisionReasoner(
+            endpoint_url=f"{base_url}/v1/chat/completions",
+            model="sky_high_reasoning",
+            temperature=temperature,
+            max_tokens=max_tokens,
+        )
+
+    def reason(self, inp: ReasonerInput, image: Image.Image | None = None) -> ReasonerOutput:
+        return self._client.reason(inp, image=image)
+
+    def close(self) -> None:
+        self.manager.stop()
+
+
 def build_reasoner(
     backend: str = "heuristic_fallback",
-    gguf_path: str | Path = "models/sky_high_reasoning-q4_k_m.gguf",
-    ollama_model: str = "qwen3-vl:2b",
+    gguf_path: str | Path = "models/Qwen3-VL-2B-Instruct.Q4_K_M.gguf",
+    mmproj_path: str | Path = "models/mmproj-Qwen3-VL-2B-Instruct.F16.gguf",
+    ollama_model: str = "sky_high_reasoning",
     ollama_url: str = "http://localhost:11434/api/chat",
     remote_url: str = "",
     remote_token: str = "",
 ) -> ReasonerClient:
     """Factory that loads the requested local or remote Vision/Text Reasoner backend."""
+    if backend == "llama_server_vision":
+        return LlamaServerVisionReasoner(gguf_path=gguf_path, mmproj_path=mmproj_path)
     if backend == "llama_cpp":
         if not Path(gguf_path).exists():
             raise FileNotFoundError(f"GGUF model not found at {gguf_path}")
