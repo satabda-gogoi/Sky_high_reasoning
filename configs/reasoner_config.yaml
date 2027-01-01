@@ -38,11 +38,11 @@ agent:
   click_delay_seconds: 0.35
 
 local_inference:
-  backend: ollama_vision  # options: ollama_vision | openai_vision | llama_cpp_vision | ollama | llama_cpp | heuristic_fallback
-  gguf_path: models/sky_high_reasoning-q4_k_m.gguf
-  mmproj_path: models/mmproj-sky_high_reasoning-f16.gguf
+  backend: ollama_vision  # options: ollama_vision | openai_vision | llama_server_vision | ollama | llama_cpp | heuristic_fallback
+  gguf_path: models/Qwen3-VL-2B-Instruct.Q4_K_M.gguf
+  mmproj_path: models/mmproj-Qwen3-VL-2B-Instruct.F16.gguf
   ollama_url: http://localhost:11434/api/chat
-  ollama_model: qwen3-vl:2b
+  ollama_model: sky_high_reasoning
   remote_url: ""
   remote_token: ""
   temperature: 0.1
