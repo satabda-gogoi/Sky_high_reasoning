@@ -16,7 +16,9 @@ data/vlm_dataset/
 tools/
 *.zip
 *.gguf
+*.part*
 models/*.gguf
+models/parts/
 models/*.bin
 models/*.safetensors
 models/*.zip
