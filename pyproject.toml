@@ -54,6 +54,7 @@ sky-reason-collect = "sky_high_reasoning.capture.vision_dataset_collector:main"
 sky-reason-export-vlm = "sky_high_reasoning.dataset.vlm_export:main"
 sky-reason-eval = "sky_high_reasoning.reasoner.eval:main"
 sky-reason-gui = "sky_high_reasoning.test_gui.app:main"
+sky-reason-download-models = "sky_high_reasoning.reasoner.release_assets:main"
 
 [project.optional-dependencies]
 ocr = [
