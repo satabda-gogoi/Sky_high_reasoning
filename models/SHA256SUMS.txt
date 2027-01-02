@@ -1,0 +1,13 @@
+8127f2e97dfbd018254797949b933c6fae8024ae8de8a52e1f7ff2e4cdc17115  mmproj-Qwen3-VL-2B-Instruct.F16.gguf
+fb8e1b783a0aca799ed2d848add4ed597672939844db987f1b680db2f5a271ac  mmproj-Qwen3-VL-2B-Instruct.F16.gguf.part00
+13a0f89ad9cb77a06361265d809b497105f82f166893d717376fe2ad2632a42a  mmproj-Qwen3-VL-2B-Instruct.F16.gguf.part01
+45137d493186c82ffa5d33e06dc35dc39df0d5a07c5ee091de6db288fc131514  mmproj-Qwen3-VL-2B-Instruct.F16.gguf.part02
+639996fdc159cc41725a86ed52c7dd8703bdfb0295f2af1af3363a8b610b7c85  mmproj-Qwen3-VL-2B-Instruct.F16.gguf.part03
+bffaf4b3e00c9fb905f50b705b42156b3bb044c806ca20c85646a0316dc3b972  mmproj-Qwen3-VL-2B-Instruct.F16.gguf.part04
+8dc19cd9ce12679efd17982a7a4faafc4fb4849d932291f89ec77b8a5d077372  Qwen3-VL-2B-Instruct.Q4_K_M.gguf
+3cf0ea04e271be75fa9f60c3844234229e3a8742062a22781159828e2fc7c651  Qwen3-VL-2B-Instruct.Q4_K_M.gguf.part00
+e8ef4e600bf9ce969b58f1e3531a20e5eb6522e228a28298626811ca49df952d  Qwen3-VL-2B-Instruct.Q4_K_M.gguf.part01
+dd2eee33dae5875ccc35ccde0554b22618fa971b341a152ef202d660452fd15f  Qwen3-VL-2B-Instruct.Q4_K_M.gguf.part02
+0405e51bf500f65aaf12f21a08d0a2e84aca3aed273bbd96ab8c41479457f52c  Qwen3-VL-2B-Instruct.Q4_K_M.gguf.part03
+39b214e4dcd954e5e63b7d10b0ad59fcc3d89649cd2e2d38db3e2f4dec8d6af7  Qwen3-VL-2B-Instruct.Q4_K_M.gguf.part04
+1bb2752c44bacabbd9a4499529e0714e416c8b076110666de79080ef0fd068bb  Qwen3-VL-2B-Instruct.Q4_K_M.gguf.part05
