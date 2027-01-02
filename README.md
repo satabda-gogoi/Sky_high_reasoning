@@ -116,10 +116,13 @@ uv sync --python 3.12 --extra dev --extra ocr
 
 ## Quick Start 1: Use Pre-Trained Release `v0.1.0` Weights
 
-Download the exported model files from **[GitHub Release `v0.1.0`](https://github.com/satabda-gogoi/Sky_high_reasoning/releases/tag/v0.1.0)** and place them into `models/`:
-- `Qwen3-VL-2B-Instruct.Q4_K_M.gguf` (`1.03 GiB`)
-- `mmproj-Qwen3-VL-2B-Instruct.F16.gguf` (`781 MiB`)
-- `sky_high_reasoning_lora_v1.zip` (`169.5 MiB`, optional for Colab `vLLM` / resuming training)
+Download and verify all split GGUF chunks (`Qwen3-VL-2B-Instruct.Q4_K_M.gguf` + `mmproj-Qwen3-VL-2B-Instruct.F16.gguf`) automatically into `models/` with one command:
+
+```powershell
+uv run sky-reason-download-models
+```
+
+Or download manually from **[GitHub Release `v0.1.0`](https://github.com/satabda-gogoi/Sky_high_reasoning/releases/tag/v0.1.0)** (which distributes the GGUFs as `<=190 MiB` `.partXX` chunks alongside `SHA256SUMS.txt`, `reassemble.ps1`, `reassemble.sh`, `Modelfile`, and `sky_high_reasoning_lora_v1.zip`), then run `./reassemble.ps1` (Windows) or `bash reassemble.sh` (Linux/macOS/Colab).
 
 ### Option A — Run via Ollama (`Modelfile` included)
 
